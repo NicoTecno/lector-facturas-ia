@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block titulo %}Ajustes · Lector de facturas{% endblock %}
+{% macro campo_clave(servicio) %}
+  <label class="ancho"><span>API key {% if hay_clave[servicio] %}(hay una guardada){% endif %}</span>
+    <input type="password" name="{{ servicio }}_clave" autocomplete="off" placeholder="{{ 'Déjalo vacío para no cambiarla' if hay_clave[servicio] else 'Pega aquí tu clave' }}"></label>
+  {% if hay_clave[servicio] %}<label class="ancho casilla"><input type="checkbox" name="borrar_{{ servicio }}_clave"> Borrar la clave guardada</label>{% endif %}
+{% endmacro %}
+{% macro resultado(servicio) %}
+  {% if probado == servicio %}<p class="resultado {{ 'mal' if error else '' }}" role="status">{{ error or mensaje }}</p>{% endif %}
+{% endmacro %}
+{% block contenido %}
+<a href="{{ url_for('inicio') }}">Volver al registro</a>
+<div class="titulo"><h1>Ajustes</h1></div>
+{% if not probado and (mensaje or error) %}<p class="resultado {{ 'mal' if error else '' }}" role="status">{{ error or mensaje }}</p>{% endif %}
+
+<form class="ajustes" action="{{ url_for('guardar_ajustes') }}" method="post">
+  <button class="oculto" tabindex="-1" aria-hidden="true">Guardar</button>
+  <section class="hoja">
+    <h2>IA por defecto</h2>
+    <fieldset>
+      <legend class="oculto">IA por defecto</legend>
+      {% for clave, nombre in proveedores.items() %}
+      <label><input type="radio" name="proveedor" value="{{ clave }}" {% if a.proveedor == clave %}checked{% endif %}> {{ nombre }}</label>
+      {% endfor %}
+    </fieldset>
+  </section>
+
+  <section class="hoja">
+    <h2>LM Studio</h2>
+    <div class="campos">
+      <label class="ancho"><span>Dirección del servidor</span><input name="lmstudio_url" value="{{ a.lmstudio_url }}"></label>
+      <label class="ancho"><span>Modelo (vacío: elige uno que lea imágenes)</span><input name="lmstudio_modelo" value="{{ a.lmstudio_modelo }}" {% if probado == "lmstudio" %}list="modelos"{% endif %}></label>
+    </div>
+    <button name="probar" value="lmstudio">Guardar y probar LM Studio</button>
+    {{ resultado("lmstudio") }}
+  </section>
+
+  <section class="hoja">
+    <h2>Otra API compatible con OpenAI</h2>
+    <div class="campos">
+      <label class="ancho"><span>Servicio</span>
+        <select id="servicio">
+          <option value="">Otro (escribe la dirección)</option>
+          {% for nombre, url in servicios.items() %}<option value="{{ url }}" {% if a.openai_url == url %}selected{% endif %}>{{ nombre }}</option>{% endfor %}
+        </select></label>
+      <label class="ancho"><span>Dirección de la API</span><input name="openai_url" value="{{ a.openai_url }}" placeholder="https://..."></label>
+      {{ campo_clave("openai") }}
+      <label class="ancho"><span>Modelo (debe leer imágenes)</span><input name="openai_modelo" value="{{ a.openai_modelo }}" {% if probado == "openai" %}list="modelos"{% endif %}></label>
+    </div>
+    <p class="nota">Las facturas se envían a ese servicio y puede cobrarte. Si cambias la dirección, vuelve a escribir la clave.</p>
+    <button name="probar" value="openai">Guardar y probar la API</button>
+    {{ resultado("openai") }}
+  </section>
+
+  <section class="hoja">
+    <h2>Claude</h2>
+    <div class="campos">
+      {{ campo_clave("claude") }}
+      <label class="ancho"><span>Modelo</span><input name="claude_modelo" value="{{ a.claude_modelo }}" {% if probado == "claude" %}list="modelos"{% endif %}></label>
+    </div>
+    <button name="probar" value="claude">Guardar y probar Claude</button>
+    {{ resultado("claude") }}
+  </section>
+
+  <datalist id="modelos">{% for m in modelos %}<option value="{{ m }}">{% endfor %}</datalist>
+  <div class="pie">
+    <button class="principal">Guardar ajustes</button>
+    <span class="nota">Las claves se guardan sin cifrar en tu equipo, en datos/ajustes.json.</span>
+  </div>
+</form>
+
+<form class="demo" action="{{ url_for('demo') }}" method="post">
+  <span>Añadir dos facturas de ejemplo, sin usar ninguna IA.</span>
+  <button>Cargar facturas de ejemplo</button>
+</form>
+{% endblock %}

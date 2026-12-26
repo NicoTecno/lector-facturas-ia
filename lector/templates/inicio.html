@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block contenido %}
+<h1 class="oculto">Facturas</h1>
+<form class="bandeja" action="{{ url_for('subir') }}" method="post" enctype="multipart/form-data">
+  <label class="zona" id="zona">
+    <strong id="elegidos">Suelta aquí las facturas o haz clic para elegirlas</strong>
+    <small>PDF, PNG, JPG o WEBP, hasta 20 MB por envío</small>
+    <input class="oculto" type="file" name="archivos" accept=".pdf,.png,.jpg,.jpeg,.webp" multiple required>
+  </label>
+  <div class="envio">
+    <fieldset>
+      <legend>Leer con</legend>
+      {% for clave, nombre in proveedores.items() %}
+      <label><input type="radio" name="proveedor_ia" value="{{ clave }}" {% if clave == proveedor_defecto %}checked{% endif %}> {{ nombre }}</label>
+      {% endfor %}
+    </fieldset>
+    <button class="principal">Subir facturas</button>
+  </div>
+</form>
+
+{% if rechazados %}<p class="avisos" role="alert">No se ha subido {{ rechazados }}: solo se admiten PDF, PNG, JPG y WEBP.</p>{% endif %}
+<p class="oculto" id="anuncio" role="status"></p>
+
+<section id="panel" data-encurso="{{ 1 if en_curso else 0 }}" aria-label="Registro de facturas">
+  <div class="pestanas">
+    {% for clave, nombre in [("todas", "Todas"), ("cola", "En cola"), ("revisar", "Por revisar"), ("listas", "Para exportar"), ("error", "Con error")] %}
+    <button type="button" data-filtro="{{ clave }}" aria-pressed="{{ 'true' if clave == 'todas' else 'false' }}">{{ nombre }} <b>{{ cuentas[clave] }}</b></button>
+    {% endfor %}
+  </div>
+
+  <div class="libro">
+    <table>
+      <thead>
+        <tr><th>Proveedor</th><th class="secundaria">Fecha</th><th class="num">Total</th><th>Estado</th></tr>
+      </thead>
+      <tbody>
+      {% for f in facturas %}
+        {% set dif = diferencias.get(f.id) %}
+        <tr data-grupo="{{ grupos[f.estado] }}">
+          <td>
+            <a href="{{ url_for('ver', id_=f.id) }}">{{ f.datos.get("proveedor") or f.nombre }}</a>
+            <span class="sub">{{ f.nombre }}, {{ "factura de ejemplo" if f.proveedor_ia == "demo" else "leída con " ~ proveedores[f.proveedor_ia].split(" (")[0] }}</span>
+          </td>
+          <td class="secundaria cifra">{{ f.datos.get("fecha") or "" }}</td>
+          <td class="num">{% if f.datos.get("total") is number %}{{ f.datos.total|importe }} {{ f.datos.get("moneda") or "" }}{% endif %}
+            {% if dif %}<span class="sub descuadre">{{ "sobran" if dif > 0 else "faltan" }} {{ dif|abs|importe }}</span>{% endif %}</td>
+          <td><span class="estado {{ f.estado }}">{{ f.estado|capitalize }}</span></td>
+        </tr>
+      {% else %}
+        <tr><td class="vacio" colspan="4">El registro está vacío. Sube tu primera factura.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% if not facturas %}
+<form class="demo" action="{{ url_for('demo') }}" method="post">
+  <span>¿Solo quieres ver cómo funciona? No hace falta ninguna IA.</span>
+  <button>Cargar facturas de ejemplo</button>
+</form>
+{% endif %}
+{% endblock %}

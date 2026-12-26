@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block titulo %}{{ f.nombre }} · Lector de facturas{% endblock %}
+{% macro valor(v) %}{{ "" if v is none or v is undefined else v }}{% endmacro %}
+{% macro dinero(v) %}{{ v|importe if v is number else "" }}{% endmacro %}
+{% macro tipo(v) %}{{ ("%g"|format(v)).replace(".", ",") if v is number else "" }}{% endmacro %}
+{% block contenido %}
+<a href="{{ url_for('inicio') }}">Volver al registro</a>
+<div class="titulo">
+  <h1>{{ f.datos.get("proveedor") or f.nombre }}</h1>
+  <span class="estado {{ f.estado }}">{{ f.estado|capitalize }}</span>
+</div>
+
+{% if f.avisos %}
+<div class="avisos" role="alert"><strong>Hay que revisar:</strong>
+  <ul>{% for a in f.avisos %}<li>{{ a }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+
+<div class="columnas">
+  <div class="visor">
+    {% if es_pdf %}<iframe src="{{ url_for('archivo', id_=f.id) }}" title="Documento original"></iframe>
+    {% else %}<img src="{{ url_for('archivo', id_=f.id) }}" alt="Documento original de la factura">{% endif %}
+  </div>
+
+  <div class="hoja">
+  {% if f.estado in ("pendiente", "procesando") %}
+    <p data-espera role="status">La factura está en la cola. Esta página se actualiza sola.</p>
+  {% else %}
+    <form id="datos" action="{{ url_for('guardar', id_=f.id) }}" method="post">
+      <h2>Datos leídos</h2>
+      <div class="campos">
+        {% for campo, etiqueta, clase in [("proveedor", "Proveedor", "ancho"), ("nif", "NIF", ""), ("numero", "Número de factura", ""), ("fecha", "Fecha (AAAA-MM-DD)", ""), ("moneda", "Moneda", "")] %}
+        <label class="{{ clase }}"><span>{{ etiqueta }}</span><input name="{{ campo }}" value="{{ valor(f.datos.get(campo)) }}"></label>
+        {% endfor %}
+      </div>
+
+      <h2>Importes</h2>
+      <table class="lineas">
+        <thead><tr><th>Base</th><th>IVA %</th><th>Cuota</th></tr></thead>
+        <tbody>
+        {% for l in f.datos.get("lineas_iva", []) + [{}] %}
+          {% set n = loop.index %}
+          <tr>
+            <td><input name="base" inputmode="decimal" aria-label="Base, línea {{ n }}" value="{{ dinero(l.get('base')) }}"></td>
+            <td><input name="tipo" inputmode="decimal" aria-label="Tipo de IVA, línea {{ n }}" value="{{ tipo(l.get('tipo')) }}"></td>
+            <td><input name="cuota" inputmode="decimal" aria-label="Cuota, línea {{ n }}" value="{{ dinero(l.get('cuota')) }}"></td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+
+      <div class="campos">
+        <label><span>Retención (IRPF)</span><input name="retencion" inputmode="decimal" value="{{ dinero(f.datos.get('retencion')) }}"></label>
+        <label><span>Total de la factura</span><input name="total" inputmode="decimal" value="{{ dinero(f.datos.get('total')) }}"></label>
+      </div>
+
+      <div class="cinta" id="cuadre" hidden>
+        <dl>
+          <div><dt>Base</dt><dd data-cinta="base"></dd></div>
+          <div><dt>+ IVA</dt><dd data-cinta="cuota"></dd></div>
+          <div><dt>− Retención</dt><dd data-cinta="retencion"></dd></div>
+          <div class="suma"><dt>Suma</dt><dd data-cinta="suma"></dd></div>
+          <div><dt>Total de la factura</dt><dd data-cinta="total"></dd></div>
+          <div class="dif"><dt>Diferencia</dt><dd data-cinta="diferencia"></dd></div>
+        </dl>
+        <p role="status" data-cinta="veredicto"></p>
+      </div>
+
+      <div class="acciones">
+        <button class="principal">Guardar y comprobar</button>
+        <button name="forzar" value="1">Aprobar aunque no cuadre</button>
+      </div>
+    </form>
+
+    <form class="releer" action="{{ url_for('releer', id_=f.id) }}" method="post">
+      <label for="ia">Volver a leer con</label>
+      <select id="ia" name="proveedor_ia">
+        {% for clave, nombre in proveedores.items() %}
+        <option value="{{ clave }}" {% if clave == f.proveedor_ia %}selected{% endif %}>{{ nombre }}</option>
+        {% endfor %}
+      </select>
+      <button>Releer</button>
+    </form>
+  {% endif %}
+  </div>
+</div>
+{% endblock %}
